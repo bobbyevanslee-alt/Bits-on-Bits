@@ -1,2 +1,17 @@
-# Bits-on-Bits
-Bobby Allen’s data-driven art: exact bytes into reproducible visual patterns, with reversible encoding and historical examples.
+# Bits on Bits
+
+A Bobby Allen data-art project. The art is determined by the actual source bytes, not a randomized illustration of bits.
+
+## Baseline (December 26, 2026)
+- Original supplied file: `bitsonbits(1).html` (24,642 bytes), headed **Bits on Bits - Layer 2 Pattern Generator**. Preserve this exact file as the historical baseline before changing it.
+- The carrier text becomes layer 1; a second UTF-8 message selects a color within each carrier-bit palette. The existing UI says layer 2 cannot exceed the carrier byte count; shorter messages receive NUL padding.
+- Earlier Agree Differently spine artwork is a historical visual experiment; do not treat a randomized visual as a verified data encoding. Later Republican and Democratic book spines used programmatic encoding tools, per Bobby.
+
+## Next milestones
+1. Import the original HTML byte-for-byte and record its SHA-256 hash.
+2. Document byte order, color palette mapping, dimensions, padding and encoding version.
+3. Verify deterministic generation and decoding using small known test vectors, multi-byte UTF-8 and binary edge cases.
+4. Add round-trip tests: recovered bytes must equal the exact input; never guess or silently fabricate missing bits.
+5. Preserve examples, bugs and prior versions in Git history. Record what is tested versus proposed.
+
+Related work: Font Steganography is maintained separately. No public release or license is selected yet.
