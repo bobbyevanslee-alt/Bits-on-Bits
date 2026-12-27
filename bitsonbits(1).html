@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bits on Bits - Layer 2 Pattern Generator</title>
+  <style>
+    :root {
+      --page-bg: #f3f3f3;
+      --panel-bg: #ffffff;
+      --ink: #111111;
+      --line: #cfcfcf;
+      --heavy: #444444;
+      --accent: #1f5fbf;
+      --cell: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--ink);
+      background: var(--page-bg);
+    }
+
+    .wrap {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .panel, .sheet {
+      background: var(--panel-bg);
+      border: 1px solid #dddddd;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    h1, h2, h3 {
+      margin-top: 0;
+    }
+
+    .subtle {
+      color: #555555;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin: 12px 0;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+
+    textarea,
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      border: 1px solid #bbbbbb;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 14px;
+      font-family: inherit;
+      background: #ffffff;
+    }
+
+    textarea {
+      min-height: 240px;
+      resize: vertical;
+      font-family: "Courier New", Courier, monospace;
+      line-height: 1.35;
+    }
+
+    textarea.compact {
+      min-height: 95px;
+    }
+
+    .mapping-note {
+      margin-top: 6px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    button {
+      padding: 10px 14px;
+      border: 1px solid #777777;
+      border-radius: 8px;
+      background: #ffffff;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #f0f0f0;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      filter: brightness(0.96);
+    }
+
+    .status {
+      margin-top: 10px;
+      min-height: 20px;
+      font-size: 14px;
+      color: #1d5f1d;
+    }
+
+    .error {
+      color: #a00000;
+      font-weight: bold;
+    }
+
+    .sheet-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 2px solid #333333;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+
+    .meta, .legend {
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .dump {
+      white-space: pre-wrap;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 13px;
+      line-height: 1.35;
+      background: #fafafa;
+      border: 1px solid #dddddd;
+      border-radius: 6px;
+      padding: 10px;
+      max-height: 320px;
+      overflow: auto;
+    }
+
+    .preview-wrap {
+      overflow: auto;
+      border: 1px solid #bbbbbb;
+      background: #ffffff;
+      padding: 8px;
+    }
+
+    canvas {
+      display: block;
+      background: #ffffff;
+      image-rendering: pixelated;
+    }
+
+    .mono {
+      font-family: "Courier New", Courier, monospace;
+    }
+
+    @media print {
+      body { background: #ffffff; }
+      .panel { display: none; }
+      .wrap { max-width: none; margin: 0; padding: 0; }
+      .sheet {
+        border: none;
+        box-shadow: none;
+        border-radius: 0;
+        margin: 0;
+        padding: 0.25in;
+      }
+      .preview-wrap {
+        border: none;
+        padding: 0;
+        overflow: visible;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <h1>Bits on Bits - Layer 2 Pattern Generator</h1>
+      <p class="subtle">Paste plain text source code or load a file. The carrier text becomes layer 1. A second message becomes layer 2 and selects the color within each carrier-bit palette.</p>
+
+      <label for="sourceText">Source text / program</label>
+      <textarea id="sourceText" spellcheck="false">#include <iostream>
+using namespace std;
+
+int main() {
+    cout << "Hello World" << endl;
+    return 0;
+}
+</textarea>
+
+      <label for="layer2Text">Layer 2 hidden message</label>
+      <textarea id="layer2Text" class="compact" spellcheck="false">Hello from Bobby Allen</textarea>
+      <p class="subtle mapping-note">Layer 2 is converted to UTF-8 bytes. It must be no longer than the carrier text in bytes. Shorter layer 2 messages are padded with NUL bytes.</p>
+
+      <div class="grid">
+        <div>
+          <label for="patternTitle">Pattern title</label>
+          <input id="patternTitle" type="text" value="hello.cpp" />
+        </div>
+        <div>
+          <label for="languageName">Language</label>
+          <input id="languageName" type="text" value="C++" />
+        </div>
+        <div>
+          <label for="bytesPerRow">Bytes per row</label>
+          <select id="bytesPerRow">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="4">4</option>
+            <option value="8" selected>8</option>
+            <option value="16">16</option>
+            <option value="32">32</option>
+          </select>
+        </div>
+        <div>
+          <label for="stitchSize">Cell size (px)</label>
+          <input id="stitchSize" type="number" min="6" max="40" step="1" value="16" />
+        </div>
+        <div>
+          <label for="stitchesPerBit">Stitches per bit</label>
+          <select id="stitchesPerBit">
+            <option value="1" selected>1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </div>
+        <div>
+          <label for="bitMode">Bit display</label>
+          <select id="bitMode">
+            <option value="filled" selected>boxes</option>
+            <option value="symbols">X and . symbols</option>
+          </select>
+        </div>
+        <div>
+          <label for="layer2Mode">Layer 2 color selection</label>
+          <select id="layer2Mode">
+            <option value="layer2" selected>Use layer 2 bits</option>
+            <option value="cycle">Cycle each carrier palette</option>
+          </select>
+        </div>
+          <div>
+          <label for="bit1Color">Bit 1 Color</label>
+          <select id="bit1Color">
+            <option value ="1#FFFFFF">White</option>
+            <option value = "1#000000">Black</option> 
+            <option value="1#FF0000">Red</option>
+            <option value="1#00FF00">Green</option>
+            <option value="1#0000FF">Blue</option>
+            <option value="2#FF0000#0000FF">Red/Blue</option>
+            <option value="6#E40303#FF8C00#FFED00#008026#004CFF#732982">Red/Orange/Yellow/Green/Blue/Purple</option>
+            <option value="2#FF0000#00FF00">Red/Green</option>
+            <option value="2#D4AF37#C0C0C0">Gold/Silver</option>
+            <option value="2#C0C0C0#D4AF37" selected>Silver/Gold</option>
+          </select>
+        </div>
+        <div>
+          <label for="bit0Color">Bit 0 Color </label>
+          <select id="bit0Color">
+            <option value ="1#FFFFFF">White</option>
+            <option value = "1#000000" >Black</option> 
+            <option value="1#FF0000">Red</option>
+            <option value="1#00FF00">Green</option>
+            <option value="1#0000FF">Blue</option>
+            <option value="2#FF0000#0000FF">Red/Blue</option>
+            <option value="6#E40303#FF8C00#FFED00#008026#004CFF#732982">Red/Orange/Yellow/Green/Blue/Purple</option>
+            <option value="2#FF0000#00FF00" selected>Red/Green</option>
+            <option value="2#D4AF37#C0C0C0">Gold/Silver</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <input id="fileInput" type="file" accept=".txt,.c,.cc,.cpp,.h,.hpp,.py,.js,.ts,.java,.cs,.go,.rs,.php,.html,.css,.sql,.json,.xml,.yml,.yaml,.sh,.ps1,.md,text/plain" />
+      </div>
+
+      <div class="row">
+        <button class="primary" id="generateBtn" type="button">Generate pattern</button>
+        <button id="printBtn" type="button">Print</button>
+        <button id="downloadDumpBtn" type="button">Download binary dump (.txt)</button>
+        <button id="downloadPatternBtn" type="button">Download pattern image (.png)</button>
+      </div>
+
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="sheet">
+      <div class="sheet-header">
+        <div>
+          <h2 id="sheetTitle">hello.cpp</h2>
+          <div id="sheetMeta" class="meta"></div>
+        </div>
+        <div class="legend">
+          <strong>Legend</strong><br>
+          Carrier bit selects the palette: 0 = Bit 0 colors, 1 = Bit 1 colors<br>
+          Layer 2 bit selects the color: 0 = first color, 1 = second color<br>
+          Example: Red/Silver = 0, Green/Gold = 1<br>
+          Count in 10×10 blocks
+        </div>
+      </div>
+
+      <h3>Binary dump</h3>
+      <div id="dumpOutput" class="dump"></div>
+
+      <h3>Cross-stitch pattern</h3>
+      <div class="preview-wrap">
+        <canvas id="patternCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const state = {
+        bytes: [],
+        rows: [],
+        bitRows: [],
+        layer2Bytes: [],
+        layer2Rows: [],
+        layer2BitRows: [],
+        dump: '',
+        layer2Dump: ''
+      };
+
+      const el = {
+        sourceText: document.getElementById('sourceText'),
+        layer2Text: document.getElementById('layer2Text'),
+        patternTitle: document.getElementById('patternTitle'),
+        languageName: document.getElementById('languageName'),
+        bytesPerRow: document.getElementById('bytesPerRow'),
+        stitchSize: document.getElementById('stitchSize'),
+        stitchesPerBit: document.getElementById('stitchesPerBit'),
+        bitMode: document.getElementById('bitMode'),
+        layer2Mode: document.getElementById('layer2Mode'),
+        bit1Color: document.getElementById('bit1Color'),
+        bit0Color: document.getElementById('bit0Color'),
+        fileInput: document.getElementById('fileInput'),
+        generateBtn: document.getElementById('generateBtn'),
+        printBtn: document.getElementById('printBtn'),
+        downloadDumpBtn: document.getElementById('downloadDumpBtn'),
+        downloadPatternBtn: document.getElementById('downloadPatternBtn'),
+        status: document.getElementById('status'),
+        sheetTitle: document.getElementById('sheetTitle'),
+        sheetMeta: document.getElementById('sheetMeta'),
+        dumpOutput: document.getElementById('dumpOutput'),
+        patternCanvas: document.getElementById('patternCanvas')
+      };
+
+      function setStatus(message, isError = false) {
+        el.status.textContent = message;
+        el.status.className = isError ? 'status error' : 'status';
+      }
+
+      function textToUtf8Bytes(text) {
+        return Array.from(new TextEncoder().encode(text));
+      }
+
+      function toBinary8(value) {
+        return value.toString(2).padStart(8, '0');
+      }
+
+      function printableAscii(value) {
+        if (value >= 32 && value <= 126) return String.fromCharCode(value);
+        if (value === 10) return '↵';
+        if (value === 9) return '⇥';
+        if (value === 13) return '␍';
+        return '·';
+      }
+
+      function chunkBytes(bytes, bytesPerRow) {
+        const rows = [];
+        for (let i = 0; i < bytes.length; i += bytesPerRow) {
+          rows.push(bytes.slice(i, i + bytesPerRow));
+        }
+        return rows;
+      }
+
+      function makeDump(rows) {
+        const lines = [];
+        let offset = 0;
+        for (const row of rows) {
+          const addr = offset.toString(16).padStart(8, '0');
+          const binary = row.map(toBinary8).join(' ');
+          const ascii = row.map(printableAscii).join('');
+          lines.push(`${addr}: ${binary.padEnd(Math.max(0, (9 * row.length) - 1), ' ')}  ${ascii}`);
+          offset += row.length;
+        }
+        return lines.join('\n');
+      }
+
+      function rowsToBits(rows) {
+        return rows.map(row => row.map(toBinary8).join(''));
+      }
+
+      function parsePalette(paletteValue) {
+        const parts = String(paletteValue || '').split('#');
+        const count = parseInt(parts[0], 10);
+        const colors = parts.slice(1).filter(Boolean).map(color => `#${color}`);
+        if (!Number.isInteger(count) || count <= 0 || colors.length === 0) {
+          return ['#000000'];
+        }
+        return colors.slice(0, count);
+      }
+
+      function palettePick(colors, requestedIndex) {
+        if (!Array.isArray(colors) || colors.length === 0) return '#000000';
+        const index = Math.max(0, Math.min(requestedIndex, colors.length - 1));
+        return colors[index];
+      }
+
+      function makeLayer2Rows(layer2Text, carrierByteCount, bytesPerRow) {
+        const layerBytes = textToUtf8Bytes(layer2Text);
+        if (layerBytes.length > carrierByteCount) {
+          throw new Error(`Layer 2 is ${layerBytes.length} bytes, but the carrier only has ${carrierByteCount} bytes. Shorten layer 2 or lengthen the carrier.`);
+        }
+        const paddedBytes = layerBytes.concat(Array(carrierByteCount - layerBytes.length).fill(0));
+        return {
+          originalBytes: layerBytes,
+          paddedBytes,
+          rows: chunkBytes(paddedBytes, bytesPerRow)
+        };
+      }
+
+      function drawPattern(bitRows, options) {
+        const canvas = el.patternCanvas;
+        const ctx = canvas.getContext('2d');
+        const rowCount = bitRows.length;
+        const bitCount = rowCount > 0 ? bitRows[0].length : 0;
+        const cell = options.cell;
+        const stitchesPerBit = options.stitchesPerBit;
+        const totalStitchesWide = bitCount * stitchesPerBit;
+        const leftMargin = 52;
+        const topMargin = 36;
+        const rightPadding = 4;
+        const bottomPadding = 4;
+        const width = leftMargin + (totalStitchesWide * cell) + rightPadding;
+        const height = topMargin + (rowCount * cell) + bottomPadding;
+        const zeroPalette = parsePalette(options.fill0Color);
+        const onePalette = parsePalette(options.fill1Color);
+        let oneBitCount = 0;
+        let zeroBitCount = 0;
+
+        canvas.width = Math.max(300, width);
+        canvas.height = Math.max(200, height);
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        if (rowCount === 0 || bitCount === 0) {
+          ctx.fillStyle = '#111111';
+          ctx.font = '16px Arial';
+          ctx.fillText('No pattern to draw.', 20, 30);
+          return;
+        }
+
+        function colorForCell(carrierBit, layer2Bit) {
+          const palette = carrierBit === '1' ? onePalette : zeroPalette;
+
+          if (options.layer2Mode === 'layer2') {
+            const layerIndex = layer2Bit === '1' ? 1 : 0;
+            return palettePick(palette, layerIndex);
+          }
+
+          if (carrierBit === '1') {
+            const color = palettePick(palette, oneBitCount % palette.length);
+            oneBitCount += 1;
+            return color;
+          }
+
+          const color = palettePick(palette, zeroBitCount % palette.length);
+          zeroBitCount += 1;
+          return color;
+        }
+
+        // Fill the cells first. The carrier bit chooses the palette;
+        // layer 2 chooses the first or second color inside that palette.
+        for (let r = 0; r < rowCount; r++) {
+          const y = topMargin + (r * cell);
+          const rowBits = bitRows[r];
+          const layerRowBits = options.layer2BitRows && options.layer2BitRows[r] ? options.layer2BitRows[r] : '';
+
+          for (let b = 0; b < rowBits.length; b++) {
+            const carrierBit = rowBits[b];
+            const layer2Bit = layerRowBits[b] || '0';
+            const cellColor = colorForCell(carrierBit, layer2Bit);
+
+            for (let s = 0; s < stitchesPerBit; s++) {
+              const x = leftMargin + (((b * stitchesPerBit) + s) * cell);
+              ctx.fillStyle = cellColor;
+              ctx.fillRect(x, y, cell, cell);
+
+              if (options.mode === 'symbols') {
+                ctx.fillStyle = '#111111';
+                ctx.font = `${Math.max(10, Math.floor(cell * 0.75))}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(carrierBit === '1' ? 'X' : '.', x + (cell / 2), y + (cell / 2));
+              }
+            }
+          }
+        }
+
+        // Draw vertical grid lines: 1 / 5 / 10.
+        for (let stitch = 0; stitch <= totalStitchesWide; stitch++) {
+          const x = leftMargin + (stitch * cell);
+          let lineWidth = 1;
+          let strokeStyle = '#d6d6d6';
+
+          if (stitch % 10 === 0) {
+            lineWidth = 2.5;
+            strokeStyle = '#555555';
+          } else if (stitch % 5 === 0) {
+            lineWidth = 1.5;
+            strokeStyle = '#999999';
+          }
+
+          ctx.beginPath();
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineWidth;
+          ctx.moveTo(x, topMargin);
+          ctx.lineTo(x, topMargin + (rowCount * cell));
+          ctx.stroke();
+        }
+
+        // Draw horizontal grid lines: 1 / 5 / 10.
+        for (let row = 0; row <= rowCount; row++) {
+          const y = topMargin + (row * cell);
+          let lineWidth = 1;
+          let strokeStyle = '#d6d6d6';
+
+          if (row % 10 === 0) {
+            lineWidth = 2.5;
+            strokeStyle = '#555555';
+          } else if (row % 5 === 0) {
+            lineWidth = 1.5;
+            strokeStyle = '#999999';
+          }
+
+          ctx.beginPath();
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineWidth;
+          ctx.moveTo(leftMargin, y);
+          ctx.lineTo(leftMargin + (totalStitchesWide * cell), y);
+          ctx.stroke();
+        }
+
+        // Draw top numbers on the 10-stitch lines.
+        ctx.fillStyle = '#111111';
+        ctx.font = `${Math.max(10, Math.floor(cell * 0.85))}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let mark = 0; mark <= totalStitchesWide; mark += 10) {
+          const x = leftMargin + (mark * cell);
+          ctx.fillText(String(mark), x, topMargin / 2);
+        }
+
+        // Draw left numbers on the 10-row lines.
+        ctx.textAlign = 'center';
+        for (let mark = 10; mark <= rowCount; mark += 10) {
+          const y = topMargin + (mark * cell);
+          ctx.fillText(String(mark), leftMargin / 2, y);
+        }
+
+        // Outer border.
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(leftMargin, topMargin, totalStitchesWide * cell, rowCount * cell);
+      }
+
+      function generatePattern() {
+        try {
+          const source = el.sourceText.value;
+          const layer2 = el.layer2Text.value;
+          const title = (el.patternTitle.value || 'untitled.txt').trim();
+          const language = (el.languageName.value || 'Plain Text').trim();
+          const bytesPerRow = parseInt(el.bytesPerRow.value, 10);
+          const cell = parseInt(el.stitchSize.value, 10);
+          const stitchesPerBit = parseInt(el.stitchesPerBit.value, 10);
+          const mode = el.bitMode.value;
+          const layer2Mode = el.layer2Mode.value;
+          const fill1Color = el.bit1Color.value;
+          const fill0Color = el.bit0Color.value;
+
+          if (!Number.isInteger(bytesPerRow) || bytesPerRow <= 0) {
+            throw new Error('Bytes per row must be a positive whole number.');
+          }
+          if (!Number.isInteger(cell) || cell < 6) {
+            throw new Error('Cell size must be at least 6.');
+          }
+          if (!Number.isInteger(stitchesPerBit) || stitchesPerBit <= 0) {
+            throw new Error('Stitches per bit must be a positive whole number.');
+          }
+
+          state.bytes = textToUtf8Bytes(source);
+          state.rows = chunkBytes(state.bytes, bytesPerRow);
+          state.dump = makeDump(state.rows);
+          state.bitRows = rowsToBits(state.rows);
+
+          const layer2Data = makeLayer2Rows(layer2, state.bytes.length, bytesPerRow);
+          state.layer2Bytes = layer2Data.originalBytes;
+          state.layer2Rows = layer2Data.rows;
+          state.layer2BitRows = rowsToBits(layer2Data.rows);
+          state.layer2Dump = makeDump(state.layer2Rows);
+
+          const padBytes = state.bytes.length - state.layer2Bytes.length;
+
+          el.sheetTitle.textContent = title;
+          el.sheetMeta.innerHTML = [
+            `<strong>Language:</strong> ${language}`,
+            `<strong>Carrier bytes:</strong> ${state.bytes.length}`,
+            `<strong>Layer 2 bytes:</strong> ${state.layer2Bytes.length}`,
+            `<strong>Layer 2 NUL padding:</strong> ${padBytes}`,
+            `<strong>Rows:</strong> ${state.rows.length}`,
+            `<strong>Bytes per row:</strong> ${bytesPerRow}`,
+            `<strong>Grid size:</strong> ${(bytesPerRow * 8 * stitchesPerBit)} × ${state.rows.length} stitches`,
+            `<strong>Color rule:</strong> carrier 0 uses Bit 0 palette; carrier 1 uses Bit 1 palette; layer 2 chooses first color for 0 and second color for 1`
+          ].join('<br>');
+
+          el.dumpOutput.textContent = [
+            'Carrier / layer 1 binary dump',
+            state.dump,
+            '',
+            `Layer 2 binary dump (${state.layer2Bytes.length} message bytes + ${padBytes} NUL padding bytes)`,
+            state.layer2Dump
+          ].join('\n');
+
+          drawPattern(state.bitRows, { cell, stitchesPerBit, mode, layer2Mode, fill1Color, fill0Color, layer2BitRows: state.layer2BitRows });
+          setStatus(`Generated bits-on-bits pattern for ${title}.`);
+        } catch (error) {
+          console.error(error);
+          setStatus(error.message || 'Generation failed.', true);
+        }
+      }
+
+      function safeFileName(base, ext) {
+        const clean = (base || 'pattern').replace(/[^a-z0-9._-]+/gi, '_');
+        return clean + ext;
+      }
+
+      function downloadTextFile(filename, text) {
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function downloadCanvasPng(filename) {
+        const canvas = el.patternCanvas;
+        const url = canvas.toDataURL('image/png');
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function handleFileLoad(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          const text = typeof reader.result === 'string' ? reader.result : '';
+          el.sourceText.value = text;
+          el.patternTitle.value = file.name;
+          const ext = file.name.includes('.') ? file.name.split('.').pop().toUpperCase() : 'TEXT';
+          el.languageName.value = ext;
+          generatePattern();
+          setStatus(`Loaded file ${file.name}.`);
+        };
+        reader.onerror = () => {
+          setStatus(`Could not read file ${file.name}.`, true);
+        };
+        reader.readAsText(file);
+      }
+
+      el.generateBtn.addEventListener('click', generatePattern);
+      el.printBtn.addEventListener('click', () => {
+        generatePattern();
+        window.print();
+      });
+      el.downloadDumpBtn.addEventListener('click', () => {
+        generatePattern();
+        const filename = safeFileName(el.patternTitle.value.trim() || 'pattern', '_bits_on_bits_dump.txt');
+        const combinedDump = el.dumpOutput.textContent || state.dump || '';
+        downloadTextFile(filename, combinedDump);
+        setStatus(`Downloaded ${filename}.`);
+      });
+      el.downloadPatternBtn.addEventListener('click', () => {
+        generatePattern();
+        const filename = safeFileName(el.patternTitle.value.trim() || 'pattern', '_pattern.png');
+        downloadCanvasPng(filename);
+        setStatus(`Downloaded ${filename}.`);
+      });
+      el.fileInput.addEventListener('change', handleFileLoad);
+
+      generatePattern();
+    })();
+  </script>
+</body>
+</html>
